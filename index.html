@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>가천대 맞춤형 시간표 최적화 프로토타입</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #dce3ec;
+      --primary: #1d4ed8;
+      --primary-light: #eff6ff;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 6px 0;
+    }
+    .header-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+    }
+    .controls-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: flex-end;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+    }
+    select {
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #fff;
+      color: var(--text);
+      min-width: 150px;
+      cursor: pointer;
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+    .prefs-box {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: center;
+    }
+    .checkbox-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      background: #f8fafc;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .checkbox-pill:has(input:checked) {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .checkbox-pill input {
+      accent-color: var(--primary);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .free-day-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #334155;
+      background: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .day-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .day-chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .summary-highlight {
+      margin-top: 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.5;
+    }
+    .summary-meta {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: #475569;
+    }
+    .notice-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+    }
+
+    /* 주간 시간표 그리드 (1~9교시 시간별 정렬) */
+    .timetable-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .timetable-wrap {
+      overflow-x: auto;
+    }
+    table.timetable {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      min-width: 720px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    table.timetable th, table.timetable td {
+      border: 1px solid #e5e7eb;
+      text-align: center;
+      vertical-align: top;
+    }
+    table.timetable th {
+      background: #ffffff;
+      padding: 10px 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    table.timetable th:first-child {
+      width: 82px;
+    }
+    .period-cell {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #64748b;
+      background: #ffffff;
+      padding: 6px 8px 6px 4px;
+      height: 64px;
+      text-align: right;
+    }
+    .period-cell .p-num {
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .period-cell .p-time {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .slot-cell {
+      position: relative;
+      height: 64px;
+      padding: 0;
+      background: #ffffff;
+    }
+    .course-block {
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      border-radius: 3px;
+      padding: 6px 8px;
+      color: #ffffff;
+      text-align: left;
+      line-height: 1.32;
+      z-index: 2;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .course-block .c-title {
+      font-weight: 700;
+      font-size: 13px;
+      word-break: keep-all;
+      line-height: 1.25;
+    }
+    .course-block .c-room {
+      font-size: 11.5px;
+      opacity: 0.95;
+      margin-top: 3px;
+      font-weight: 500;
+    }
+    .course-block .c-sub {
+      font-size: 10.5px;
+      opacity: 0.88;
+      margin-top: 2px;
+    }
+
+    /* 선택된 강의 목록 표 */
+    table.course-list {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    table.course-list th, table.course-list td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 8px;
+      text-align: left;
+    }
+    table.course-list th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .badge.track {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- 상단 타이틀 -->
+  <div class="panel">
+    <h1 class="header-title">가천대 맞춤형 시간표 최적화 서비스 프로토타입</h1>
+    <p class="header-sub">분할 정복 · 백트래킹(분기 한정) · 비트마스크 O(1) 충돌검사 · 플로이드-워셜 캠퍼스 도보 최단경로 적용 (164개 실제 개설강좌 DB)</p>
+  </div>
+
+  <!-- 컨트롤 패널: 학적 상태 + 희망 트랙 + 결과 선택 + 선호 옵션 -->
+  <div class="panel">
+    <div class="controls-grid">
+      <div class="control-group">
+        <label class="control-label" for="gradeSelect">학년 선택</label>
+        <select id="gradeSelect">
+          <option value="1">1학년</option>
+          <option value="2">2학년</option>
+          <option value="3" selected>3학년</option>
+          <option value="4">4학년</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="semesterSelect">학기 선택</label>
+        <select id="semesterSelect">
+          <option value="1" selected>1학기</option>
+          <option value="2">2학기</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="trackSelect">희망 심화 트랙</label>
+        <select id="trackSelect">
+          <option value="AI 트랙" selected>AI 트랙</option>
+          <option value="빅데이터/클라우드 트랙">빅데이터/클라우드 트랙</option>
+          <option value="AIoT 트랙">AIoT 트랙</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="resultSelect">시간표 결과</label>
+        <select id="resultSelect">
+          <option value="bt-0" selected>백트래킹 Top-1</option>
+          <option value="bt-1">백트래킹 Top-2</option>
+          <option value="bt-2">백트래킹 Top-3</option>
+          <option value="greedy">그리디 (탐욕 전략 비교군)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 선호 옵션 체크박스 UI -->
+    <div class="prefs-box">
+      <span class="control-label" style="margin-right: 4px;">선호 시간표 옵션:</span>
+
+      <label class="checkbox-pill">
+        <input type="checkbox" id="optAvoidGaps" checked />
+        우주공강 피하기
+      </label>
+
+      <label class="checkbox-pill">
+        <input type="checkbox" id="optMaxFreeDays" checked />
+        요일 공강 최대화
+      </label>
+
+      <label class="checkbox-pill">
+        <input type="checkbox" id="optMinWalk" />
+        강의실 이동 시간 최소화 (연강 6분 이내)
+      </label>
+
+      <div class="free-day-picker" id="freeDayPicker">
+        <span>희망 공강 요일:</span>
+        <button type="button" class="day-chip" data-day="0">월</button>
+        <button type="button" class="day-chip" data-day="1">화</button>
+        <button type="button" class="day-chip" data-day="2">수</button>
+        <button type="button" class="day-chip" data-day="3">목</button>
+        <button type="button" class="day-chip active" data-day="4">금</button>
+      </div>
+    </div>
+
+    <div id="noticeBanner" class="notice-banner"></div>
+
+    <!-- 요약 지표 출력 -->
+    <div id="summaryHighlight" class="summary-highlight"></div>
+    <div id="summaryMeta" class="summary-meta"></div>
+  </div>
+
+  <!-- 주간 시각적 시간표 그리드 (1교시 09:00 ~ 9교시 18:00) -->
+  <div class="panel">
+    <div class="timetable-header">
+      <div class="control-label" style="font-size: 15px;">주간 시간표 (1교시 ~ 9교시)</div>
+      <span style="font-size: 12px; color: #64748b;">1교시(09:00) 기준 50분/75분 블록 실제 시작·종료 시각 비례 배치</span>
+    </div>
+    <div class="timetable-wrap">
+      <table class="timetable" id="timetableGrid"></table>
+    </div>
+  </div>
+
+  <!-- 선택된 과목 상세 내역 -->
+  <div class="panel">
+    <div class="control-label" style="margin-bottom: 10px;">편성 교과목 상세 목록</div>
+    <table class="course-list">
+      <thead>
+        <tr>
+          <th>학수번호</th>
+          <th>교과목명</th>
+          <th>이수구분 / 트랙</th>
+          <th>학점</th>
+          <th>강의시간</th>
+          <th>강의실</th>
+          <th>담당교수</th>
+        </tr>
+      </thead>
+      <tbody id="courseTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ==============================================================================
+// 1. 캠퍼스 건물 간 도보 시간 그래프 & 플로이드-워셜 최단 경로
+// ==============================================================================
+const CAMPUS_EDGES = [
+  ["AI관", "비전타워", 11],
+  ["AI관", "글로벌센터", 13],
+  ["AI관", "반도체대학", 5],
+  ["비전타워", "글로벌센터", 3],
+  ["비전타워", "반도체대학", 8],
+  ["글로벌센터", "반도체대학", 10],
+];
+
+function buildCampusWalkMatrix(edges) {
+  const nodeSet = new Set(["가상강의실", "미지정"]);
+  edges.forEach(([u, v]) => { nodeSet.add(u); nodeSet.add(v); });
+  const nodes = Array.from(nodeSet).sort();
+  const INF = 1e9;
+  const dist = {};
+  nodes.forEach(u => {
+    dist[u] = {};
+    nodes.forEach(v => {
+      if (u === v || u === "가상강의실" || v === "가상강의실" || u === "미지정" || v === "미지정") {
+        dist[u][v] = 0;
+      } else {
+        dist[u][v] = INF;
+      }
+    });
+  });
+  edges.forEach(([u, v, w]) => {
+    dist[u][v] = Math.min(dist[u][v], w);
+    dist[v][u] = Math.min(dist[v][u], w);
+  });
+  nodes.forEach(k => {
+    nodes.forEach(i => {
+      nodes.forEach(j => {
+        if (dist[i][k] + dist[k][j] < dist[i][j]) {
+          dist[i][j] = dist[i][k] + dist[k][j];
+        }
+      });
+    });
+  });
+  return dist;
+}
+
+const WALK_MATRIX = buildCampusWalkMatrix(CAMPUS_EDGES);
+
+// ==============================================================================
+// 2. 가천대 실제 개설강좌 데이터셋 (gachon_cs23_cleaned_courses.csv 기반) & 비트마스크
+// ==============================================================================
+const DAY_TO_IDX = { "월": 0, "화": 1, "수": 2, "목": 3, "금": 4 };
+const IDX_TO_DAY = ["월", "화", "수", "목", "금"];
+
+// 에브리타임 스타일 파스텔·비비드 카드 색상 팔레트
+const BLOCK_COLORS = [
+  "#e97c6b", // 코랄 레드
+  "#a3c66c", // 올리브 그린
+  "#76cbb7", // 민트 그린
+  "#739be5", // 스카이 블루
+  "#eab95c", // 머스타드 옐로우
+  "#f49f5c", // 피치 오렌지
+  "#9b8ce2", // 라벤더 퍼플
+  "#5cb8c9", // 시안 블루
+];
+
+const RAW_CSV_COURSES = [{"id": "6823001", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박양재", "rawTime": "월D ,화D", "parsedTime": "월 13:30~14:45, 화 13:30~14:45", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "6823002", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박양재", "rawTime": "월E ,화E", "parsedTime": "월 15:00~16:15, 화 15:00~16:15", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "6823003", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "월C ,화C", "parsedTime": "월 12:00~13:15, 화 12:00~13:15", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "6823004", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "강석환", "rawTime": "월C ,금C", "parsedTime": "월 12:00~13:15, 금 12:00~13:15", "building": "AI관", "room": "AI관-508", "cap": 59}, {"id": "6823005", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "수C ,목C", "parsedTime": "수 12:00~13:15, 목 12:00~13:15", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "6823006", "base": "컴퓨터공학개론", "name": "컴퓨터공학개론 (외국인반)", "grade": 1, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Umirzakova Sabina", "rawTime": "월A ,월B", "parsedTime": "월 09:00~11:45", "building": "AI관", "room": "AI관-305", "cap": 38}, {"id": "13129045", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "김창복", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-209", "cap": 20}, {"id": "13129080", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-302", "cap": 20}, {"id": "13129081", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "조영임", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-517", "cap": 20}, {"id": "13129082", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "황성운", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-330", "cap": 20}, {"id": "13129083", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "황희정", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-319", "cap": 20}, {"id": "13129084", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-303", "cap": 20}, {"id": "13129085", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "최창", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-307", "cap": 20}, {"id": "13129086", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-408", "cap": 20}, {"id": "13129087", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이경현", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-415", "cap": 20}, {"id": "13129088", "base": "취·창업 진로세미나", "name": "취·창업 진로세미나 (P/NP)", "grade": 3, "sem": 2, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "윤유림", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-507", "cap": 20}, {"id": "13974001", "base": "종합프로젝트(캡스톤디자인)", "name": "종합프로젝트 (캡스톤디자인)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조영임", "rawTime": "월5 ,월6 ,화2", "parsedTime": "월 13:00~14:50, 화 10:00~10:50", "building": "AI관", "room": "AI관-305", "cap": 38}, {"id": "13974003", "base": "종합프로젝트(캡스톤디자인)", "name": "종합프로젝트 (캡스톤디자인)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "강석환", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-303", "cap": 46}, {"id": "13974004", "base": "종합프로젝트(캡스톤디자인)", "name": "종합프로젝트 (캡스톤디자인)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박양재", "rawTime": "화1 ,화2 ,화3", "parsedTime": "화 09:00~11:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13974005", "base": "종합프로젝트(캡스톤디자인)", "name": "종합프로젝트 (캡스톤디자인)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "월5 ,월6 ,금10", "parsedTime": "월 13:00~14:50, 금 18:00~18:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "13975001", "base": "자연어처리및응용", "name": "자연어처리및응용", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "강재현", "rawTime": "월4 ,월5 ,화4", "parsedTime": "월 12:00~13:50, 화 12:00~12:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "14802001", "base": "블록체인개론", "name": "블록체인개론", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "목4 ,금4 ,금5", "parsedTime": "목 12:00~12:50, 금 12:00~13:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "14802002", "base": "블록체인개론", "name": "블록체인개론", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "나경진", "rawTime": "월1 ,월2 ,월3", "parsedTime": "월 09:00~11:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "14802003", "base": "블록체인개론", "name": "블록체인개론 (외국인반)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "KHAN FAHEEM", "rawTime": "목6 ,목7 ,금8", "parsedTime": "목 14:00~15:50, 금 16:00~16:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "14803001", "base": "IoT유무선제어", "name": "IoT유무선제어", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": false, "english": false, "prof": "김갑열", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "14804001", "base": "빅데이터프로그래밍", "name": "빅데이터프로그래밍", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월4 ,월5 ,화5", "parsedTime": "월 12:00~13:50, 화 13:00~13:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "15989001", "base": "신기술특론1", "name": "신기술특론1 (팀티칭)", "grade": 4, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이강윤", "rawTime": "화7 ,화8 ,수9", "parsedTime": "화 15:00~16:50, 수 17:00~17:50", "building": "AI관", "room": "AI관-100,AI관-303", "cap": 46}, {"id": "14800001", "base": "네트워크보안", "name": "네트워크보안", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월8 ,월9 ,화8", "parsedTime": "월 16:00~17:50, 화 16:00~16:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "14805001", "base": "클라우드설계와 구현", "name": "클라우드설계와 구현", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "황태호", "rawTime": "수1 ,수2 ,수3", "parsedTime": "수 09:00~11:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "14805002", "base": "클라우드설계와 구현", "name": "클라우드설계와 구현 (외국인반)", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": true, "english": false, "prof": "MEHMOOD ASIF", "rawTime": "목1 ,목2 ,금1", "parsedTime": "목 09:00~10:50, 금 09:00~09:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "14806001", "base": "블록체인프로그래밍", "name": "블록체인프로그래밍", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": false, "english": false, "prof": "나경진", "rawTime": "수5 ,수6 ,수7", "parsedTime": "수 13:00~15:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "14807001", "base": "심화전공프로젝트(캡스톤디자인)", "name": "심화전공프로젝트 (캡스톤디자인)", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조영임", "rawTime": "월4 ,화4 ,화5", "parsedTime": "월 12:00~12:50, 화 12:00~13:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "14807002", "base": "심화전공프로젝트(캡스톤디자인)", "name": "심화전공프로젝트 (캡스톤디자인)", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "강석환", "rawTime": "화4 ,화5 ,화6", "parsedTime": "화 12:00~14:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "14855001", "base": "딥러닝프로그래밍", "name": "딥러닝프로그래밍", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "강재현", "rawTime": "목4 ,금4 ,금5", "parsedTime": "목 12:00~12:50, 금 12:00~13:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "14855002", "base": "딥러닝프로그래밍", "name": "딥러닝프로그래밍", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "윤준호", "rawTime": "월1 ,월2 ,월3", "parsedTime": "월 09:00~11:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "15990001", "base": "신기술특론2", "name": "신기술특론2 (팀티칭)", "grade": 4, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이강윤", "rawTime": "화7 ,화8 ,수9", "parsedTime": "화 15:00~16:50, 수 17:00~17:50", "building": "AI관", "room": "AI관-100", "cap": 80}, {"id": "12849001", "base": "확률과통계", "name": "확률과 통계", "grade": 2, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "윤영미", "rawTime": "월5 ,월6 ,화5", "parsedTime": "월 13:00~14:50, 화 13:00~13:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "12849002", "base": "확률과통계", "name": "확률과 통계", "grade": 2, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "윤영미", "rawTime": "월7 ,월8 ,화7", "parsedTime": "월 15:00~16:50, 화 15:00~15:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "12849003", "base": "확률과통계", "name": "확률과 통계", "grade": 2, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김진우", "rawTime": "수7 ,수8 ,수9", "parsedTime": "수 15:00~17:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "12849004", "base": "확률과통계", "name": "확률과 통계", "grade": 2, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황재천", "rawTime": "금7 ,금8 ,금9", "parsedTime": "금 15:00~17:50", "building": "반도체대학", "room": "반도체대학-117", "cap": 60}, {"id": "12427045", "base": "사회봉사", "name": "사회봉사 (P/NP)", "grade": 2, "sem": 1, "cat": "교필", "area": "[기초]사회봉사", "credits": 0, "track": "공통", "foreign": false, "english": false, "prof": "윤유림", "rawTime": "수4", "parsedTime": "수 12:00~12:50", "building": "AI관", "room": "AI관-209", "cap": 200}, {"id": "7251001", "base": "데이터통신", "name": "데이터통신", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박양재", "rawTime": "수6 ,수7 ,목5", "parsedTime": "수 14:00~15:50, 목 13:00~13:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "7251003", "base": "데이터통신", "name": "데이터통신", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "월7 ,월8 ,금7", "parsedTime": "월 15:00~16:50, 금 15:00~15:50", "building": "AI관", "room": "AI관-303", "cap": 48}, {"id": "7251004", "base": "데이터통신", "name": "데이터통신", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "목8 ,금8 ,금9", "parsedTime": "목 16:00~16:50, 금 16:00~17:50", "building": "AI관", "room": "AI관-303", "cap": 48}, {"id": "7251005", "base": "데이터통신", "name": "데이터통신", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월7 ,수5 ,수6", "parsedTime": "월 15:00~15:50, 수 13:00~14:50", "building": "AI관", "room": "AI관-307,AI관-510", "cap": 60}, {"id": "8296001", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "월1 ,월2 ,목1", "parsedTime": "월 09:00~10:50, 목 09:00~09:50", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "8296002", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "월3 ,목2 ,목3", "parsedTime": "월 11:00~11:50, 목 10:00~11:50", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "8296003", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월3 ,월4 ,화2", "parsedTime": "월 11:00~12:50, 화 10:00~10:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "8296004", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월2 ,화3 ,화4", "parsedTime": "월 10:00~10:50, 화 11:00~12:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "8296005", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "윤영미", "rawTime": "월5 ,월6 ,월7", "parsedTime": "월 13:00~15:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "8296006", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황태호", "rawTime": "목7 ,목8 ,목9", "parsedTime": "목 15:00~17:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "8296007", "base": "데이터베이스", "name": "데이터베이스", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "송상준", "rawTime": "목1 ,목2 ,목3", "parsedTime": "목 09:00~11:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "8296008", "base": "데이터베이스", "name": "데이터베이스 (외국인반)", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "윤영미", "rawTime": "화1 ,화2 ,화3", "parsedTime": "화 09:00~11:50", "building": "AI관", "room": "AI관-305", "cap": 38}, {"id": "8306001", "base": "운영체제", "name": "운영체제", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오상엽", "rawTime": "월1 ,화2 ,화3", "parsedTime": "월 09:00~09:50, 화 10:00~11:50", "building": "AI관", "room": "AI관-303", "cap": 42}, {"id": "8306003", "base": "운영체제", "name": "운영체제", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오상엽", "rawTime": "화1 ,수2 ,수3", "parsedTime": "화 09:00~09:50, 수 10:00~11:50", "building": "AI관", "room": "AI관-303", "cap": 42}, {"id": "8306004", "base": "운영체제", "name": "운영체제", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "월6 ,목6 ,목7", "parsedTime": "월 14:00~14:50, 목 14:00~15:50", "building": "AI관", "room": "AI관-303", "cap": 48}, {"id": "8306005", "base": "운영체제", "name": "운영체제", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "목5 ,금5 ,금6", "parsedTime": "목 13:00~13:50, 금 13:00~14:50", "building": "AI관", "room": "AI관-303", "cap": 48}, {"id": "8306006", "base": "운영체제", "name": "운영체제", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "강동현", "rawTime": "월4 ,월5 ,화4", "parsedTime": "월 12:00~13:50, 화 12:00~12:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13979001", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황희정", "rawTime": "월7 ,월8 ,화8", "parsedTime": "월 15:00~16:50, 화 16:00~16:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13979002", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황희정", "rawTime": "월6 ,화6 ,화7", "parsedTime": "월 14:00~14:50, 화 14:00~15:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13979003", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "임준식", "rawTime": "화5 ,화6 ,수5", "parsedTime": "화 13:00~14:50, 수 13:00~13:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "13979004", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "임준식", "rawTime": "화7 ,수6 ,수7", "parsedTime": "화 15:00~15:50, 수 14:00~15:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "13979005", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박수연", "rawTime": "월4 ,월5 ,월6", "parsedTime": "월 12:00~14:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "13979006", "base": "JAVA", "name": "JAVA", "grade": 2, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "송상준", "rawTime": "금1 ,금2 ,금3", "parsedTime": "금 09:00~11:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "14801001", "base": "고급웹프로그래밍", "name": "고급웹프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김창복", "rawTime": "수5 ,금5 ,금6", "parsedTime": "수 13:00~13:50, 금 13:00~14:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "14801002", "base": "고급웹프로그래밍", "name": "고급웹프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수경", "rawTime": "화1 ,화2 ,화3", "parsedTime": "화 09:00~11:50", "building": "AI관", "room": "AI관-408", "cap": 56}, {"id": "14801003", "base": "고급웹프로그래밍", "name": "고급웹프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박정인", "rawTime": "월8 ,월9 ,월10", "parsedTime": "월 16:00~18:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "14853001", "base": "웹서버프로그래밍", "name": "웹서버프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김형철", "rawTime": "수8 ,수9 ,수10", "parsedTime": "수 16:00~18:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "14853002", "base": "웹서버프로그래밍", "name": "웹서버프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김형철", "rawTime": "수5 ,수6 ,수7", "parsedTime": "수 13:00~15:50", "building": "AI관", "room": "AI관-303", "cap": 48}, {"id": "14853003", "base": "웹서버프로그래밍", "name": "웹서버프로그래밍", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수경", "rawTime": "목1 ,목2 ,목3", "parsedTime": "목 09:00~11:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "14853004", "base": "웹서버프로그래밍", "name": "웹서버프로그래밍 (외국인반)", "grade": 2, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Umirzakova Sabina", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "12427045", "base": "사회봉사", "name": "사회봉사 (P/NP)", "grade": 2, "sem": 2, "cat": "교필", "area": "[기초]사회봉사", "credits": 0, "track": "공통", "foreign": false, "english": false, "prof": "윤유림", "rawTime": "목11", "parsedTime": "목 19:00~19:50", "building": "AI관", "room": "AI관-209", "cap": 300}, {"id": "3671001", "base": "소프트웨어공학", "name": "소프트웨어공학", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "화5 ,화6 ,수5", "parsedTime": "화 13:00~14:50, 수 13:00~13:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "3671003", "base": "소프트웨어공학", "name": "소프트웨어공학", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "수6 ,목5 ,목6", "parsedTime": "수 14:00~14:50, 목 13:00~14:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "3671004", "base": "소프트웨어공학", "name": "소프트웨어공학", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황태호", "rawTime": "수1 ,수2 ,수3", "parsedTime": "수 09:00~11:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "3671005", "base": "소프트웨어공학", "name": "소프트웨어공학", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황태호", "rawTime": "수7 ,수8 ,수9", "parsedTime": "수 15:00~17:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "3671007", "base": "소프트웨어공학", "name": "소프트웨어공학", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "허종원", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "3671008", "base": "소프트웨어공학", "name": "소프트웨어공학 (외국인반)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Umirzakova Sabina", "rawTime": "화4 ,화5 ,화6", "parsedTime": "화 12:00~14:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "8095001", "base": "알고리즘", "name": "알고리즘 (영어강의)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": true, "prof": "윤유림", "rawTime": "월1 ,월2 ,수3", "parsedTime": "월 09:00~10:50, 수 11:00~11:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "8095003", "base": "알고리즘", "name": "알고리즘 (영어강의)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": true, "prof": "윤유림", "rawTime": "월3 ,수1 ,수2", "parsedTime": "월 11:00~11:50, 수 09:00~10:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "8095004", "base": "알고리즘", "name": "알고리즘", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조윤실", "rawTime": "금1 ,금2 ,금3", "parsedTime": "금 09:00~11:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "8095005", "base": "알고리즘", "name": "알고리즘", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조윤실", "rawTime": "금6 ,금7 ,금8", "parsedTime": "금 14:00~16:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "8095006", "base": "알고리즘", "name": "알고리즘", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이경현", "rawTime": "금5 ,금6 ,금7", "parsedTime": "금 13:00~15:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13119001", "base": "인공지능개론", "name": "인공지능개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조영임", "rawTime": "월4 ,월5 ,월6", "parsedTime": "월 12:00~14:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "13119003", "base": "인공지능개론", "name": "인공지능개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이명규", "rawTime": "화1 ,화2 ,화3", "parsedTime": "화 09:00~11:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "13119004", "base": "인공지능개론", "name": "인공지능개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이명규", "rawTime": "화5 ,화6 ,화7", "parsedTime": "화 13:00~15:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "13119005", "base": "인공지능개론", "name": "인공지능개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "허종원", "rawTime": "화6 ,화7 ,화8", "parsedTime": "화 14:00~16:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "13119006", "base": "인공지능개론", "name": "인공지능개론 (외국인반)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Abdusalomov Akmalbek", "rawTime": "금1 ,금2 ,금3", "parsedTime": "금 09:00~11:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "13970001", "base": "영상처리", "name": "영상처리", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "박정인", "rawTime": "월8 ,월9 ,월10", "parsedTime": "월 16:00~18:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "13970002", "base": "영상처리", "name": "영상처리", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "최창", "rawTime": "월3 ,월4 ,화4", "parsedTime": "월 11:00~12:50, 화 12:00~12:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "13972001", "base": "모바일프로그래밍", "name": "모바일프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이상홍", "rawTime": "목1 ,목2 ,목3", "parsedTime": "목 09:00~11:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "13972002", "base": "모바일프로그래밍", "name": "모바일프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이상홍", "rawTime": "목5 ,목6 ,목7", "parsedTime": "목 13:00~15:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "13972003", "base": "모바일프로그래밍", "name": "모바일프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수경", "rawTime": "금1 ,금2 ,금3", "parsedTime": "금 09:00~11:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "13972004", "base": "모바일프로그래밍", "name": "모바일프로그래밍 (외국인반)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Umirzakova Sabina", "rawTime": "수1 ,수2 ,수3", "parsedTime": "수 09:00~11:50", "building": "AI관", "room": "AI관-303", "cap": 46}, {"id": "14798001", "base": "빅데이터분석개론", "name": "빅데이터분석개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "이영호", "rawTime": "화1 ,화2 ,화3", "parsedTime": "화 09:00~11:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "14798002", "base": "빅데이터분석개론", "name": "빅데이터분석개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "이강윤", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "14798003", "base": "빅데이터분석개론", "name": "빅데이터분석개론", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "이수현", "rawTime": "목4 ,금3 ,금4", "parsedTime": "목 12:00~12:50, 금 11:00~12:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "14799001", "base": "스마트기기시스템", "name": "스마트기기시스템", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": false, "english": false, "prof": "김갑열", "rawTime": "수2 ,수3 ,수4", "parsedTime": "수 10:00~12:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "14799002", "base": "스마트기기시스템", "name": "스마트기기시스템", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": false, "english": false, "prof": "김갑열", "rawTime": "수6 ,수7 ,수8", "parsedTime": "수 14:00~16:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "14799003", "base": "스마트기기시스템", "name": "스마트기기시스템 (외국인반)(영어강의)", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": true, "english": true, "prof": "이강윤", "rawTime": "월6 ,월7 ,월8", "parsedTime": "월 14:00~16:50", "building": "AI관", "room": "AI관-507", "cap": 40}, {"id": "14854001", "base": "웹DB프로그래밍", "name": "웹DB프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김형철", "rawTime": "목1 ,목2 ,목3", "parsedTime": "목 09:00~11:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "14854002", "base": "웹DB프로그래밍", "name": "웹DB프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김형철", "rawTime": "목6 ,목7 ,목8", "parsedTime": "목 14:00~16:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "14854003", "base": "웹DB프로그래밍", "name": "웹DB프로그래밍", "grade": 3, "sem": 1, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "왕보현", "rawTime": "목1 ,목2 ,목3", "parsedTime": "목 09:00~11:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "60000045", "base": "P-실무프로젝트", "name": "P-실무프로젝트 (4주/학과프로젝트)", "grade": 3, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황희정", "rawTime": "월1 ,월2 ,월3 ,화1 ,화2 ,화3 ,수1 ,수2 ,수3 ,목1 ,목2 ,목3 ,금1 ,금2 ,금3", "parsedTime": "월 09:00~11:50, 화 09:00~11:50, 수 09:00~11:50, 목 09:00~11:50, 금 09:00~11:50", "building": "AI관", "room": "AI관-307", "cap": 40}, {"id": "60000061", "base": "P-실무프로젝트", "name": "P-실무프로젝트 (4주/학과프로젝트)", "grade": 3, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "조영임", "rawTime": "월1 ,월2 ,월3 ,화1 ,화2 ,화3 ,수1 ,수2 ,수3 ,목1 ,목2 ,목3 ,금1 ,금2 ,금3", "parsedTime": "월 09:00~11:50, 화 09:00~11:50, 수 09:00~11:50, 목 09:00~11:50, 금 09:00~11:50", "building": "AI관", "room": "AI관-209", "cap": 40}, {"id": "60000062", "base": "P-실무프로젝트", "name": "P-실무프로젝트 (4주/학과프로젝트)", "grade": 3, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이경현", "rawTime": "월1 ,월2 ,월3 ,화1 ,화2 ,화3 ,수1 ,수2 ,수3 ,목1 ,목2 ,목3 ,금1 ,금2 ,금3", "parsedTime": "월 09:00~11:50, 화 09:00~11:50, 수 09:00~11:50, 목 09:00~11:50, 금 09:00~11:50", "building": "AI관", "room": "AI관-303", "cap": 40}, {"id": "60000063", "base": "P-실무프로젝트", "name": "P-실무프로젝트 (4주/학과프로젝트)", "grade": 3, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월1 ,월2 ,월3 ,화1 ,화2 ,화3 ,수1 ,수2 ,수3 ,목1 ,목2 ,목3 ,금1 ,금2 ,금3", "parsedTime": "월 09:00~11:50, 화 09:00~11:50, 수 09:00~11:50, 목 09:00~11:50, 금 09:00~11:50", "building": "AI관", "room": "AI관-508", "cap": 40}, {"id": "60000107", "base": "P-실무프로젝트", "name": "P-실무프로젝트 (4주/학과프로젝트)", "grade": 3, "sem": 2, "cat": "전필", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "강석환", "rawTime": "월1 ,월2 ,월3 ,화1 ,화2 ,화3 ,수1 ,수2 ,수3 ,목1 ,목2 ,목3 ,금1 ,금2 ,금3", "parsedTime": "월 09:00~11:50, 화 09:00~11:50, 수 09:00~11:50, 목 09:00~11:50, 금 09:00~11:50", "building": "AI관", "room": "AI관-409,AI관-208", "cap": 40}, {"id": "61354001", "base": "기계학습프로그래밍", "name": "기계학습프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "이경현", "rawTime": "목1 ,목2 ,금1 ,금2", "parsedTime": "목 09:00~10:50, 금 09:00~10:50", "building": "AI관", "room": "AI관-303", "cap": 46}, {"id": "61354002", "base": "기계학습프로그래밍", "name": "기계학습프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "조윤실", "rawTime": "금1 ,금2 ,금3 ,금4", "parsedTime": "금 09:00~12:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "61354003", "base": "기계학습프로그래밍", "name": "기계학습프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "이명규", "rawTime": "화1 ,화2 ,화3 ,화4", "parsedTime": "화 09:00~12:50", "building": "AI관", "room": "AI관-303", "cap": 46}, {"id": "61354004", "base": "기계학습프로그래밍", "name": "기계학습프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": false, "english": false, "prof": "이명규", "rawTime": "화6 ,화7 ,화8 ,화9", "parsedTime": "화 14:00~17:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "61354005", "base": "기계학습프로그래밍", "name": "기계학습프로그래밍 (12주)(외국인반)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AI 트랙", "foreign": true, "english": false, "prof": "Umirzakova Sabina", "rawTime": "월1 ,월2 ,월3 ,월4", "parsedTime": "월 09:00~12:50", "building": "AI관", "room": "AI관-303", "cap": 46}, {"id": "61431001", "base": "데이터처리프로그래밍", "name": "데이터처리프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월3 ,월4 ,화3 ,화4", "parsedTime": "월 11:00~12:50, 화 11:00~12:50", "building": "AI관", "room": "AI관-508", "cap": 60}, {"id": "61431002", "base": "데이터처리프로그래밍", "name": "데이터처리프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "안수엽", "rawTime": "화1 ,화2 ,화3 ,화4", "parsedTime": "화 09:00~12:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "61431003", "base": "데이터처리프로그래밍", "name": "데이터처리프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김진우", "rawTime": "수5 ,수6 ,수7 ,수8", "parsedTime": "수 13:00~16:50", "building": "AI관", "room": "AI관-307", "cap": 60}, {"id": "61431004", "base": "데이터처리프로그래밍", "name": "데이터처리프로그래밍 (12주)(외국인반)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": true, "english": false, "prof": "Muksimova Shakhnoza", "rawTime": "목1 ,목2 ,목3 ,목4", "parsedTime": "목 09:00~12:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "61476001", "base": "IoT프로그래밍", "name": "IoT프로그래밍 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "AIoT 트랙", "foreign": false, "english": false, "prof": "이강윤", "rawTime": "월5 ,월6 ,월7 ,월8", "parsedTime": "월 13:00~16:50", "building": "AI관", "room": "AI관-302", "cap": 40}, {"id": "61477001", "base": "클라우드 네이티브", "name": "클라우드 네이티브 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "이영호", "rawTime": "화1 ,화2 ,화3 ,화4", "parsedTime": "화 09:00~12:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "61477002", "base": "클라우드 네이티브", "name": "클라우드 네이티브 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "김갑열", "rawTime": "수5 ,수6 ,수7 ,수8", "parsedTime": "수 13:00~16:50", "building": "AI관", "room": "AI관-408", "cap": 60}, {"id": "61477003", "base": "클라우드 네이티브", "name": "클라우드 네이티브 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "빅데이터/클라우드 트랙", "foreign": false, "english": false, "prof": "김갑열", "rawTime": "목5 ,목6 ,목7 ,목8", "parsedTime": "목 13:00~16:50", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "61482001", "base": "정보보호개론", "name": "정보보호개론 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "황성운", "rawTime": "화5 ,화6 ,수2 ,수3", "parsedTime": "화 13:00~14:50, 수 10:00~11:50", "building": "AI관", "room": "AI관-415,AI관-307", "cap": 60}, {"id": "61483001", "base": "디지털콘텐츠기획", "name": "디지털콘텐츠기획 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기성", "rawTime": "월2 ,월3 ,월4 ,월5", "parsedTime": "월 10:00~13:50", "building": "AI관", "room": "AI관-209", "cap": 50}, {"id": "61483002", "base": "디지털콘텐츠기획", "name": "디지털콘텐츠기획 (12주)", "grade": 3, "sem": 2, "cat": "전선", "area": "", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기성", "rawTime": "목2 ,목3 ,목4 ,목5", "parsedTime": "목 10:00~13:50", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "13879001", "base": "파이썬", "name": "파이썬", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "왕보현", "rawTime": "수A ,수B", "parsedTime": "수 09:00~11:45", "building": "AI관", "room": "AI관-209", "cap": 53}, {"id": "13879003", "base": "파이썬", "name": "파이썬", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "한기태", "rawTime": "월D ,화D", "parsedTime": "월 13:30~14:45, 화 13:30~14:45", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "13879004", "base": "파이썬", "name": "파이썬", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "한기태", "rawTime": "월E ,화E", "parsedTime": "월 15:00~16:15, 화 15:00~16:15", "building": "AI관", "room": "AI관-408", "cap": 49}, {"id": "13879005", "base": "파이썬", "name": "파이썬", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "월A ,화A", "parsedTime": "월 09:00~10:15, 화 09:00~10:15", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "13879006", "base": "파이썬", "name": "파이썬", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "월B ,화B", "parsedTime": "월 10:30~11:45, 화 10:30~11:45", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "14329001", "base": "선형대수", "name": "선형대수", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월A ,수A", "parsedTime": "월 09:00~10:15, 수 09:00~10:15", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "14329002", "base": "선형대수", "name": "선형대수", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월B ,수B", "parsedTime": "월 10:30~11:45, 수 10:30~11:45", "building": "AI관", "room": "AI관-415", "cap": 60}, {"id": "14329003", "base": "선형대수", "name": "선형대수", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "이경복", "rawTime": "수C ,수D", "parsedTime": "수 12:00~14:45", "building": "AI관", "room": "AI관-508", "cap": 59}, {"id": "14329004", "base": "선형대수", "name": "선형대수", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "박중석", "rawTime": "목E ,금E", "parsedTime": "목 15:00~16:15, 금 15:00~16:15", "building": "AI관", "room": "AI관-510", "cap": 60}, {"id": "14329005", "base": "선형대수", "name": "선형대수", "grade": 1, "sem": 1, "cat": "계교", "area": "[계교]자연과학", "credits": 3, "track": "공통", "foreign": false, "english": false, "prof": "최창열", "rawTime": "수A ,수B", "parsedTime": "수 09:00~11:45", "building": "반도체대학", "room": "반도체대학-117", "cap": 60}, {"id": "11393025", "base": "생명과 나눔", "name": "생명과 나눔", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]인성과리더십", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "KIM YOOJUNG", "rawTime": "수1 ,수2", "parsedTime": "수 09:00~10:50", "building": "비전타워", "room": "비전타워-309", "cap": 50}, {"id": "11670025", "base": "한국사", "name": "한국사", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]인성과리더십", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "최희준", "rawTime": "수1 ,수2", "parsedTime": "수 09:00~10:50", "building": "비전타워", "room": "비전타워-310", "cap": 50}, {"id": "12408001", "base": "가천리더십", "name": "가천리더십 (실시간화상강의)", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]인성과리더십", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "송진구", "rawTime": "월1 ,월2", "parsedTime": "월 09:00~10:50", "building": "가상강의실", "room": "화상강의강의실(가상)", "cap": 300}, {"id": "13521023", "base": "손에 잡히는 프로그래밍", "name": "손에 잡히는 프로그래밍 (아두이노)(사이버)", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]소프트웨어기초", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "김정일", "rawTime": "목5 ,목6", "parsedTime": "목 13:00~14:50", "building": "반도체대학", "room": "반도체대학-501", "cap": 80}, {"id": "13521045", "base": "손에 잡히는 프로그래밍", "name": "손에 잡히는 프로그래밍 (아두이노)(사이버)", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]소프트웨어기초", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "이정훈", "rawTime": "목5 ,목6", "parsedTime": "목 13:00~14:50", "building": "반도체대학", "room": "반도체대학-503", "cap": 80}, {"id": "13521046", "base": "손에 잡히는 프로그래밍", "name": "손에 잡히는 프로그래밍 (아두이노)(사이버)", "grade": 1, "sem": 1, "cat": "교선", "area": "[기초]소프트웨어기초", "credits": 2, "track": "공통", "foreign": false, "english": false, "prof": "양순옥", "rawTime": "목5 ,목6", "parsedTime": "목 13:00~14:50", "building": "반도체대학", "room": "반도체대학-511", "cap": 80}, {"id": "11374044", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "박양재", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-307", "cap": 20}, {"id": "11374214", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "최창", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-510", "cap": 20}, {"id": "11374215", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "오상엽", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-303", "cap": 20}, {"id": "11374216", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "김우성", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-302", "cap": 20}, {"id": "11374217", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "임준식", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-209", "cap": 20}, {"id": "11374218", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이영호", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-408", "cap": 20}, {"id": "11374219", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "강동현", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-415", "cap": 20}, {"id": "11374220", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "미지정", "room": "미지정", "cap": 20}, {"id": "11374221", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "윤유림", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-508", "cap": 20}, {"id": "11374222", "base": "인성세미나", "name": "인성세미나 (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이강윤", "rawTime": "월10", "parsedTime": "월 18:00~18:50", "building": "AI관", "room": "AI관-507", "cap": 20}, {"id": "13529045", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Amy Redding", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-111", "cap": 20}, {"id": "13529074", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Kevin John Leeder", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-105", "cap": 20}, {"id": "13529178", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Angelo Apostolakis", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-204", "cap": 20}, {"id": "13529179", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Brandon Magnuson", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-307", "cap": 20}, {"id": "13529180", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Darren Yakey", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-212", "cap": 20}, {"id": "13529181", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Hannah Yoo", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-301", "cap": 20}, {"id": "13529182", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "BUSA JI H", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-214", "cap": 20}, {"id": "13529183", "base": "College English 1", "name": "College English 1", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]의사소통", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "Jude Zacchaeus Wilson", "rawTime": "목3 ,목4", "parsedTime": "목 11:00~12:50", "building": "글로벌센터", "room": "글로벌센터-304", "cap": 20}, {"id": "14313034", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이병문", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}, {"id": "14313070", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "김창복", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}, {"id": "14313071", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "이수현", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}, {"id": "14313072", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "강동현", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}, {"id": "14313073", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "오기욱", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}, {"id": "14313074", "base": "창의 NTree", "name": "창의 NTree (P/F)", "grade": 1, "sem": 1, "cat": "교필", "area": "[기초]인성과리더십", "credits": 1, "track": "공통", "foreign": false, "english": false, "prof": "강운구", "rawTime": "금13 ,금14", "parsedTime": "금 20:50~22:30", "building": "미지정", "room": "미지정", "cap": 0}];
+
+function parseSchedule(parsedStr) {
+  if (!parsedStr) return [];
+  return parsedStr.split(",").map(p => p.trim()).filter(Boolean).map(part => {
+    const dayChar = part[0];
+    const day = DAY_TO_IDX[dayChar];
+    if (day === undefined) return null;
+    const range = part.slice(1).trim();
+    const sep = range.includes("~") ? "~" : "-";
+    const [sStr, eStr] = range.split(sep);
+    if (!sStr || !eStr) return null;
+    const [sh, sm] = sStr.split(":").map(Number);
+    const [eh, em] = eStr.split(":").map(Number);
+    return { day, startMin: sh * 60 + sm, endMin: eh * 60 + em };
+  }).filter(Boolean);
+}
+
+// 주 5일 x 1일 48슬롯(15분 단위) = 240비트 BigInt 비트마스크
+function buildBitmask(slots) {
+  let mask = 0n;
+  for (const s of slots) {
+    const startIdx = Math.max(0, Math.floor((s.startMin - 540) / 15));
+    const endIdx = Math.min(48, Math.floor((s.endMin - 540 + 14) / 15));
+    for (let idx = startIdx; idx < endIdx; idx++) {
+      const bitPos = BigInt(s.day * 48 + idx);
+      mask |= (1n << bitPos);
+    }
+  }
+  return mask;
+}
+
+const ALL_COURSES = RAW_CSV_COURSES.map((c, idx) => {
+  const slots = parseSchedule(c.parsedTime);
+  return {
+    ...c,
+    slots,
+    bitmask: buildBitmask(slots),
+    color: BLOCK_COLORS[idx % BLOCK_COLORS.length]
+  };
+});
+
+// ==============================================================================
+// 3. 시간표 제약 검증 및 선호 옵션 기반 목적함수
+// ==============================================================================
+function analyzeScheduleMetrics(selected, maxWalkMin, maxConsecHours = 3.5) {
+  const dayEvents = [[], [], [], [], []];
+  for (const c of selected) {
+    for (const s of c.slots) {
+      dayEvents[s.day].push({ startMin: s.startMin, endMin: s.endMin, building: c.building });
+    }
+  }
+
+  let totalWalk = 0;
+  let totalGapMin = 0;
+
+  for (let d = 0; d < 5; d++) {
+    const events = dayEvents[d].sort((a, b) => a.startMin - b.startMin);
+    if (events.length === 0) continue;
+    let consecMin = events[0].endMin - events[0].startMin;
+
+    for (let i = 1; i < events.length; i++) {
+      const prev = events[i - 1];
+      const curr = events[i];
+      const gap = curr.startMin - prev.endMin;
+
+      if (gap <= 30) {
+        const walk = (WALK_MATRIX[prev.building] && WALK_MATRIX[prev.building][curr.building] !== undefined)
+          ? WALK_MATRIX[prev.building][curr.building] : 0;
+        if (walk > maxWalkMin) return { ok: false, totalWalk: 9999, totalGapMin: 9999 };
+        totalWalk += walk;
+        consecMin += (curr.endMin - curr.startMin);
+        if (consecMin > maxConsecHours * 60) return { ok: false, totalWalk: 9999, totalGapMin: 9999 };
+      } else {
+        totalGapMin += gap;
+        consecMin = curr.endMin - curr.startMin;
+      }
+    }
+  }
+  return { ok: true, totalWalk, totalGapMin };
+}
+
+function evaluateSchedule(selected, config) {
+  const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
+  const metrics = analyzeScheduleMetrics(selected, effectiveMaxWalk, 3.5);
+  if (!metrics.ok) return -1e9;
+
+  const usedDays = new Set();
+  selected.forEach(c => c.slots.forEach(s => usedDays.add(s.day)));
+  const freeDays = [0, 1, 2, 3, 4].filter(d => !usedDays.has(d));
+
+  let score = 0;
+  for (const c of selected) {
+    // 기본 학업 가치 점수 (전필 > 트랙일치 전선 > 공통 전선 > 교양)
+    let baseVal = c.credits * 14.0;
+    if (c.cat === "전필") baseVal += 16.0;
+    else if (c.track === config.targetTrack) baseVal += 14.0;
+    else if (c.track === "공통") baseVal += 8.0;
+    if (!c.english) baseVal += 2.0;
+    score += baseVal;
+  }
+
+  // [옵션 2] 요일 공강 최대화 가중치
+  const freeDayWeight = config.maximizeFreeDays ? 32.0 : 12.0;
+  const desiredDayWeight = config.maximizeFreeDays ? 38.0 : 14.0;
+  score += freeDays.length * freeDayWeight;
+  const matchedDesired = freeDays.filter(d => config.desiredFreeDays.has(d)).length;
+  score += matchedDesired * desiredDayWeight;
+  if (config.maximizeFreeDays && freeDays.length === 0) score -= 60.0;
+
+  // [옵션 3] 강의실 이동 시간 최소화 가중치
+  const walkPenalty = config.minimizeWalking ? 3.0 : 0.8;
+  score -= metrics.totalWalk * walkPenalty;
+
+  // [옵션 1] 우주공강 피하기 가중치
+  const gapPenalty = config.avoidLongGaps ? 0.45 : 0.08;
+  score -= metrics.totalGapMin * gapPenalty;
+
+  return Math.round(score * 100) / 100;
+}
+
+// ==============================================================================
+// 4. 그리디(비교군) & 분할정복+백트래킹(분기 한정) 엔진
+// ==============================================================================
+function generateGreedy(candidates, config) {
+  const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
+  const sorted = [...candidates].sort((a, b) => {
+    const scoreA = (a.cat === "전필" ? 20 : 0) + (a.track === config.targetTrack ? 15 : 0) + a.credits * 5;
+    const scoreB = (b.cat === "전필" ? 20 : 0) + (b.track === config.targetTrack ? 15 : 0) + b.credits * 5;
+    return scoreB - scoreA;
+  });
+
+  const chosen = [];
+  const chosenBases = new Set();
+  let mask = 0n;
+  let credits = 0;
+
+  for (const c of sorted) {
+    if (chosenBases.has(c.base)) continue;
+    if (credits + c.credits > 18) continue;
+    if ((mask & c.bitmask) !== 0n) continue;
+    const trial = [...chosen, c];
+    if (!analyzeScheduleMetrics(trial, effectiveMaxWalk, 3.5).ok) continue;
+
+    chosen.push(c);
+    chosenBases.add(c.base);
+    mask |= c.bitmask;
+    credits += c.credits;
+  }
+  return chosen;
+}
+
+function generateOptimalBacktracking(candidates, config, topK = 3) {
+  const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
+  const groupedMap = new Map();
+  for (const c of candidates) {
+    if (!groupedMap.has(c.base)) groupedMap.set(c.base, []);
+    groupedMap.get(c.base).push(c);
+  }
+
+  const courseGroups = Array.from(groupedMap.values()).sort((g1, g2) => {
+    const p1 = (g1[0].cat === "전필" ? 20 : 0) + (g1[0].track === config.targetTrack ? 15 : 0);
+    const p2 = (g2[0].cat === "전필" ? 20 : 0) + (g2[0].track === config.targetTrack ? 15 : 0);
+    return p2 - p1;
+  });
+
+  const n = courseGroups.length;
+  const suffixMaxCredits = new Array(n + 1).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    suffixMaxCredits[i] = suffixMaxCredits[i + 1] + Math.max(...courseGroups[i].map(c => c.credits));
+  }
+
+  const totalAvailCredits = suffixMaxCredits[0];
+  const maxCredits = Math.min(18, totalAvailCredits);
+  const minCredits = totalAvailCredits >= 15 ? 15 : Math.max(1, totalAvailCredits - 3);
+
+  let visitedNodes = 0;
+  let prunedNodes = 0;
+  const bestList = [];
+
+  function backtrack(idx, currList, currMask, currCredits) {
+    visitedNodes++;
+    if (currCredits + suffixMaxCredits[idx] < minCredits) {
+      prunedNodes++;
+      return;
+    }
+    if (idx === n) {
+      if (currCredits >= minCredits && currCredits <= maxCredits) {
+        const sc = evaluateSchedule(currList, config);
+        if (sc > -1e8) {
+          bestList.push({ score: sc, schedule: [...currList] });
+          bestList.sort((a, b) => b.score - a.score);
+          if (bestList.length > topK) bestList.pop();
+        }
+      }
+      return;
+    }
+
+    for (const sec of courseGroups[idx]) {
+      if (currCredits + sec.credits > maxCredits) { prunedNodes++; continue; }
+      if ((currMask & sec.bitmask) !== 0n) { prunedNodes++; continue; }
+      const trial = [...currList, sec];
+      if (!analyzeScheduleMetrics(trial, effectiveMaxWalk, 3.5).ok) { prunedNodes++; continue; }
+      backtrack(idx + 1, trial, currMask | sec.bitmask, currCredits + sec.credits);
+    }
+    backtrack(idx + 1, currList, currMask, currCredits);
+  }
+
+  backtrack(0, [], 0n, 0);
+  return { results: bestList, visitedNodes, prunedNodes };
+}
+
+// ==============================================================================
+// 5. UI 상태 관리 및 주간 시간표(1~9교시) 렌더링
+// ==============================================================================
+const desiredFreeDays = new Set([4]); // 기본 금요일 공강 희망
+let cachedResults = { bt: [], greedy: [], stats: {}, candidatesCount: 0, upperBoundScore: 0 };
+
+function getCurrentConfig() {
+  return {
+    grade: Number(document.getElementById("gradeSelect").value),
+    semester: Number(document.getElementById("semesterSelect").value),
+    targetTrack: document.getElementById("trackSelect").value,
+    avoidLongGaps: document.getElementById("optAvoidGaps").checked,
+    maximizeFreeDays: document.getElementById("optMaxFreeDays").checked,
+    minimizeWalking: document.getElementById("optMinWalk").checked,
+    desiredFreeDays: new Set(desiredFreeDays),
+  };
+}
+
+function recomputeAll() {
+  const config = getCurrentConfig();
+  const noticeEl = document.getElementById("noticeBanner");
+
+  // 선택한 학년·학기 강좌 필터링 (외국인 전용반 제외, 주간 시간 슬롯 존재 강좌)
+  const valid = ALL_COURSES.filter(c =>
+    c.grade === config.grade &&
+    c.sem === config.semester &&
+    !c.foreign &&
+    c.slots.length > 0
+  );
+
+  if (valid.length < 10) {
+    noticeEl.style.display = "block";
+    noticeEl.textContent = `※ ${config.grade}학년 ${config.semester}학기 개설강좌는 총 ${valid.length}개 분반입니다. 가장 다양한 조합 비교는 1학년 1학기, 2학년 2학기, 3학년 1·2학기에서 확인하실 수 있습니다.`;
+  } else {
+    noticeEl.style.display = "none";
+  }
+
+  const btOut = generateOptimalBacktracking(valid, config, 3);
+  const greedySched = generateGreedy(valid, config);
+
+  // 학업가치 상한 계산
+  const uniqueMax = new Map();
+  valid.forEach(c => {
+    const val = c.credits * 14 + (c.cat === "전필" ? 16 : (c.track === config.targetTrack ? 14 : 8));
+    if (!uniqueMax.has(c.base) || uniqueMax.get(c.base) < val) uniqueMax.set(c.base, val);
+  });
+  const upperBoundScore = Array.from(uniqueMax.values()).sort((a, b) => b - a).slice(0, 6).reduce((a, b) => a + b, 0);
+
+  cachedResults = {
+    bt: btOut.results,
+    greedy: greedySched,
+    stats: { visitedNodes: btOut.visitedNodes, prunedNodes: btOut.prunedNodes },
+    candidatesCount: valid.length,
+    upperBoundScore
+  };
+
+  renderSelectedView();
+}
+
+function renderSelectedView() {
+  const config = getCurrentConfig();
+  const mode = document.getElementById("resultSelect").value;
+  let schedule = [];
+
+  if (mode === "greedy") {
+    schedule = cachedResults.greedy;
+  } else {
+    const idx = Number(mode.split("-")[1]);
+    schedule = (cachedResults.bt[idx] && cachedResults.bt[idx].schedule) || [];
+  }
+
+  const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
+  const score = evaluateSchedule(schedule, config);
+  const metrics = analyzeScheduleMetrics(schedule, effectiveMaxWalk, 3.5);
+  const totalCredits = schedule.reduce((sum, c) => sum + c.credits, 0);
+
+  const usedDays = new Set();
+  schedule.forEach(c => c.slots.forEach(s => usedDays.add(s.day)));
+  const freeDaysStr = [0, 1, 2, 3, 4].filter(d => !usedDays.has(d)).map(d => IDX_TO_DAY[d]);
+
+  document.getElementById("summaryHighlight").textContent =
+    `${totalCredits}학점 · ${score.toFixed(2)}점 · 공강 ${freeDaysStr.length ? freeDaysStr.join(", ") : "없음"} · 연강 이동 ${metrics.totalWalk}분 · 강의 간 공강 ${metrics.totalGapMin}분`;
+
+  document.getElementById("summaryMeta").textContent =
+    `후보 ${cachedResults.candidatesCount}개 분반 · 백트래킹 방문 ${cachedResults.stats.visitedNodes.toLocaleString()}노드 (가지치기 차단 ${cachedResults.stats.prunedNodes.toLocaleString()}개) · 학업가치 상한 ${cachedResults.upperBoundScore.toFixed(2)}점 (시간 충돌 미반영)`;
+
+  renderTimetableGrid(schedule);
+  renderCourseTable(schedule);
+}
+
+// 1교시(09:00) ~ 9교시(18:00) 시간표 그리드 렌더링
+function renderTimetableGrid(schedule) {
+  const table = document.getElementById("timetableGrid");
+  const startBaseMin = 9 * 60; // 1교시 시작: 09:00 (540분)
+  const rowHeightPx = 64;      // 1교시(60분)당 64px 높이
+  const totalPeriods = 9;      // 1교시 ~ 9교시 (09:00 ~ 18:00)
+
+  let html = "<thead><tr><th>교시</th>";
+  IDX_TO_DAY.forEach(d => { html += `<th>${d}</th>`; });
+  html += "</tr></thead><tbody>";
+
+  for (let p = 1; p <= totalPeriods; p++) {
+    const hour = 8 + p; // 1교시 -> 9시, 9교시 -> 17시
+    const labelHour = hour <= 12 ? hour : hour - 12; // 9, 10, 11, 12, 1, 2, 3, 4, 5
+    html += `<tr>
+      <td class="period-cell">
+        <div class="p-num">${p}교시 (${labelHour})</div>
+        <div class="p-time">${String(hour).padStart(2, "0")}:00</div>
+      </td>`;
+    for (let d = 0; d < 5; d++) {
+      html += `<td class="slot-cell" id="pcell-${d}-${p}"></td>`;
+    }
+    html += "</tr>";
+  }
+  html += "</tbody>";
+  table.innerHTML = html;
+
+  // 강의 블록 배치 (시작 교시 셀에 절대 위치로 높이를 계산하여 부착)
+  for (const c of schedule) {
+    for (const s of c.slots) {
+      // 18:00 이후 야간 강좌는 9교시 하단에 클램핑 표시
+      const clampedStart = Math.max(startBaseMin, Math.min(startBaseMin + 8 * 60, s.startMin));
+      const clampedEnd = Math.min(startBaseMin + 9 * 60, Math.max(clampedStart + 45, s.endMin));
+
+      const periodIdx = Math.floor((clampedStart - startBaseMin) / 60) + 1; // 1 ~ 9
+      const periodStartMin = startBaseMin + (periodIdx - 1) * 60;
+      const offsetTopPx = ((clampedStart - periodStartMin) / 60) * rowHeightPx;
+      const durationMin = clampedEnd - clampedStart;
+      const heightPx = Math.max(44, (durationMin / 60) * rowHeightPx - 2);
+
+      const cell = document.getElementById(`pcell-${s.day}-${periodIdx}`);
+      if (cell) {
+        const div = document.createElement("div");
+        div.className = "course-block";
+        div.style.backgroundColor = c.color;
+        div.style.top = `${offsetTopPx + 1}px`;
+        div.style.height = `${heightPx}px`;
+        div.innerHTML = `
+          <div class="c-title">${c.base}</div>
+          <div class="c-room">${c.room}</div>
+          ${durationMin >= 70 ? `<div class="c-sub">${c.prof} · ${c.rawTime}</div>` : ""}
+        `;
+        cell.appendChild(div);
+      }
+    }
+  }
+}
+
+function renderCourseTable(schedule) {
+  const tbody = document.getElementById("courseTableBody");
+  if (!schedule.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:20px;">조건을 만족하는 시간표 조합이 없습니다.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = schedule.map(c => `
+    <tr>
+      <td><strong>${c.id}</strong></td>
+      <td><strong>${c.name}</strong></td>
+      <td><span class="badge ${c.track.includes("트랙") ? "track" : ""}">${c.cat} · ${c.track}</span></td>
+      <td>${c.credits}학점</td>
+      <td>${c.parsedTime} <span style="color:#64748b; font-size:12px;">(${c.rawTime})</span></td>
+      <td>${c.room}</td>
+      <td>${c.prof}</td>
+    </tr>
+  `).join("");
+}
+
+// 이벤트 바인딩
+["gradeSelect", "semesterSelect", "trackSelect", "optAvoidGaps", "optMaxFreeDays", "optMinWalk"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    document.getElementById("freeDayPicker").style.opacity =
+      document.getElementById("optMaxFreeDays").checked ? "1" : "0.45";
+    recomputeAll();
+  });
+});
+
+document.getElementById("resultSelect").addEventListener("change", renderSelectedView);
+
+document.querySelectorAll(".day-chip").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const day = Number(btn.dataset.day);
+    if (desiredFreeDays.has(day)) {
+      desiredFreeDays.delete(day);
+      btn.classList.remove("active");
+    } else {
+      desiredFreeDays.add(day);
+      btn.classList.add("active");
+    }
+    recomputeAll();
+  });
+});
+
+// 초기 실행
+recomputeAll();
+</script>
+</body>
+</html>
