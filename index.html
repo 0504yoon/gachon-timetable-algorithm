@@ -1,4 +1,22 @@
 <!DOCTYPE html>
+<!--
+가천대 맞춤형 시간표 최적화 프로토타입 / 알고리즘 과제 제출용
+[실행 환경] Windows/macOS/Linux의 최신 Chrome 또는 Edge 브라우저.
+[사용 기술] HTML5, CSS, JavaScript (BigInt 및 DOM API 지원 필요).
+[실행 방법] index.html을 다운로드하여 브라우저로 열기. 서버/빌드/설치 불필요.
+[필요 라이브러리] 외부 라이브러리 없음. JavaScript 내장 Array, Map, Set, BigInt 사용.
+[입력 데이터] RAW_CSV_COURSES 배열(164개 분반), gachon_cs23_cleaned_courses.csv.
+[데이터 출처 및 수집 기준]
+1. 가천대학교 2023학년도 교육과정표: https://ibook.gachon.ac.kr/Viewer/H06P2XTH7OBI
+   23학번 컴퓨터공학부(컴퓨터공학전공) 1~4학년 권장 이수체계, 이수구분(전필/전선/기초·계열·융합교양), 총 졸업이수학점(120학점), 3개 심화트랙(AI·AIoT·빅데이터/클라우드) 기준 반영.
+2. 가천대학교 학사행정시스템 강의시간표: https://info.gachon.ac.kr/ssu/showTimetable.do
+   23학번의 진급 흐름에 맞춰 2023학년도 1학년, 2024학년도 2학년, 2025학년도 3학년, 2026학년도 4학년 조건으로 학기별 개설강좌를 조회·수집하여 단일 데이터셋으로 통합.
+[추가 입력] CAMPUS_EDGES(건물 간 분 단위 이동시간), CURRICULUM_PREREQS(선수과목 관계).
+두 데이터 모두 기존 코드 내 정의값이며 실제 측정/공식 교과과정 출처는 미확인.
+CSV는 HTML 내 데이터를 추출한 사본이며 실행 시 별도로 읽지 않음.
+[주의] 도보 시간 및 개별 선수과목 관계의 구체적인 근거는 별도 확인 필요.
+-->
+
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -295,7 +313,7 @@
   <!-- 상단 타이틀 -->
   <div class="panel">
     <h1 class="header-title">가천대 맞춤형 시간표 최적화 서비스 프로토타입</h1>
-    <p class="header-sub">분할 정복 · 백트래킹(분기 한정) · 비트마스크 O(1) 충돌검사 · 플로이드-워셜 캠퍼스 도보 최단경로 적용 (164개 실제 개설강좌 DB)</p>
+    <p class="header-sub">분할 정복 · 백트래킹(분기 한정) · 위상 정렬(DAG) · 비트마스크 O(1) 충돌검사 · 플로이드-워셜 캠퍼스 도보 최단경로 적용 (164개 실제 개설강좌 DB)</p>
   </div>
 
   <!-- 컨트롤 패널: 학적 상태 + 희망 트랙 + 결과 선택 + 선호 옵션 -->
@@ -408,7 +426,8 @@
 
 <script>
 // ==============================================================================
-// 1. 캠퍼스 건물 간 도보 시간 그래프 & 플로이드-워셜 최단 경로
+// [자료구조: 가중치 무방향 그래프, 간선 리스트, 거리 행렬]
+// [알고리즘: 플로이드-워셜 최단 경로] O(V³) 시간, O(V²) 공간
 // ==============================================================================
 const CAMPUS_EDGES = [
   ["AI관", "비전타워", 11],
@@ -440,6 +459,8 @@ function buildCampusWalkMatrix(edges) {
     dist[v][u] = Math.min(dist[v][u], w);
   });
   nodes.forEach(k => {
+    // 가상/미지정 강의실은 물리적인 이동 경유지가 아님.
+    if (k === "가상강의실" || k === "미지정") return;
     nodes.forEach(i => {
       nodes.forEach(j => {
         if (dist[i][k] + dist[k][j] < dist[i][j]) {
@@ -453,8 +474,9 @@ function buildCampusWalkMatrix(edges) {
 
 const WALK_MATRIX = buildCampusWalkMatrix(CAMPUS_EDGES);
 
-  // ==============================================================================
-// [자료구조: 방향성 비순환 그래프(DAG)] & [알고리즘: Kahn의 위상 정렬(Topological Sort)] - O(V + E)
+// ==============================================================================
+// 1-2. [자료구조: 방향성 비순환 그래프(DAG)] & [알고리즘: Kahn의 위상 정렬(Topological Sort)]
+// Array 정렬 및 shift를 추가 사용하므로 이 구현은 일반적인 O(V+E) 큐 구현과 다름
 // ==============================================================================
 const CURRICULUM_PREREQS = {
   "자료구조": ["C언어"],
@@ -509,9 +531,13 @@ function topologicalSortCurriculum(prereqMap) {
 }
 
 const TOPO_ORDER = topologicalSortCurriculum(CURRICULUM_PREREQS);
+const TOPO_RANK = new Map(TOPO_ORDER.map((name, idx) => [name, idx]));
 
 // ==============================================================================
-// 2. 가천대 실제 개설강좌 데이터셋 (gachon_cs23_cleaned_courses.csv 기반) & 비트마스크
+// 2. [자료구조: 강좌 객체 배열, 요일 매핑, BigInt 비트마스크]
+// [입력 출처] 가천대학교 학사행정시스템 강의시간표: https://info.gachon.ac.kr/ssu/showTimetable.do
+// [수집 기준] 23학번의 진급 흐름에 맞춰 2023학년도 1학년, 2024학년도 2학년, 2025학년도 3학년, 2026학년도 4학년 조건으로 학기별 개설강좌를 조회·수집하여 단일 데이터셋으로 통합.
+// 교육과정 기준: 가천대학교 2023학년도 교육과정표: https://ibook.gachon.ac.kr/Viewer/H06P2XTH7OBI
 // ==============================================================================
 const DAY_TO_IDX = { "월": 0, "화": 1, "수": 2, "목": 3, "금": 4 };
 const IDX_TO_DAY = ["월", "화", "수", "목", "금"];
@@ -546,14 +572,14 @@ function parseSchedule(parsedStr) {
   }).filter(Boolean);
 }
 
-// 주 5일 x 1일 48슬롯(15분 단위) = 240비트 BigInt 비트마스크
+// 주 5일 x 1일 60슬롯(09:00~24:00, 15분 단위) = 300비트 BigInt 비트마스크
 function buildBitmask(slots) {
   let mask = 0n;
   for (const s of slots) {
     const startIdx = Math.max(0, Math.floor((s.startMin - 540) / 15));
-    const endIdx = Math.min(48, Math.floor((s.endMin - 540 + 14) / 15));
+    const endIdx = Math.min(60, Math.floor((s.endMin - 540 + 14) / 15));
     for (let idx = startIdx; idx < endIdx; idx++) {
-      const bitPos = BigInt(s.day * 48 + idx);
+      const bitPos = BigInt(s.day * 60 + idx);
       mask |= (1n << bitPos);
     }
   }
@@ -650,8 +676,10 @@ function evaluateSchedule(selected, config) {
 }
 
 // ==============================================================================
-// 4. 그리디(비교군) & 분할정복+백트래킹(분기 한정) 엔진
+// 4. 그리디 비교군 & 백트래킹(가지치기) 탐색 엔진
+// [자료구조: Array, Set, Map, 재귀 호출 스택, 비트마스크]
 // ==============================================================================
+// [알고리즘: 그리디] 우선순위 정렬 후 제약을 만족하는 과목 선택.
 function generateGreedy(candidates, config) {
   const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
   const sorted = [...candidates].sort((a, b) => {
@@ -680,6 +708,8 @@ function generateGreedy(candidates, config) {
   return chosen;
 }
 
+// [알고리즘: 백트래킹 및 분기 가지치기] 과목별 분반 선택/미선택 탐색.
+// 남은 학점 상한, 시간 충돌 및 연강 제약으로 불가능한 분기 제외.
 function generateOptimalBacktracking(candidates, config, topK = 3) {
   const effectiveMaxWalk = config.minimizeWalking ? 6 : 12;
   const groupedMap = new Map();
@@ -691,7 +721,10 @@ function generateOptimalBacktracking(candidates, config, topK = 3) {
   const courseGroups = Array.from(groupedMap.values()).sort((g1, g2) => {
     const p1 = (g1[0].cat === "전필" ? 20 : 0) + (g1[0].track === config.targetTrack ? 15 : 0);
     const p2 = (g2[0].cat === "전필" ? 20 : 0) + (g2[0].track === config.targetTrack ? 15 : 0);
-    return p2 - p1;
+    if (p2 !== p1) return p2 - p1;
+    const r1 = TOPO_RANK.has(g1[0].base) ? TOPO_RANK.get(g1[0].base) : 999;
+    const r2 = TOPO_RANK.has(g2[0].base) ? TOPO_RANK.get(g2[0].base) : 999;
+    return r1 - r2;
   });
 
   const n = courseGroups.length;
