@@ -453,6 +453,63 @@ function buildCampusWalkMatrix(edges) {
 
 const WALK_MATRIX = buildCampusWalkMatrix(CAMPUS_EDGES);
 
+  // ==============================================================================
+// [자료구조: 방향성 비순환 그래프(DAG)] & [알고리즘: Kahn의 위상 정렬(Topological Sort)] - O(V + E)
+// ==============================================================================
+const CURRICULUM_PREREQS = {
+  "자료구조": ["C언어"],
+  "컴퓨터구조": ["C언어"],
+  "JAVA": ["C언어"],
+  "데이터베이스": ["자료구조"],
+  "운영체제": ["자료구조", "컴퓨터구조"],
+  "데이터통신": ["컴퓨터구조"],
+  "고급웹프로그래밍": ["웹프로그래밍"],
+  "웹서버프로그래밍": ["웹프로그래밍", "JAVA"],
+  "알고리즘": ["자료구조", "이산수학"],
+  "소프트웨어공학": ["JAVA"],
+  "인공지능개론": ["파이썬", "이산수학"],
+  "모바일프로그래밍": ["JAVA"],
+  "웹DB프로그래밍": ["데이터베이스"],
+  "영상처리": ["파이썬", "선형대수"],
+  "빅데이터분석개론": ["파이썬", "확률과통계"],
+  "기계학습프로그래밍": ["파이썬", "선형대수", "확률과통계"],
+  "데이터처리프로그래밍": ["데이터베이스", "파이썬"],
+  "클라우드 네이티브": ["리눅스", "운영체제"],
+  "딥러닝프로그래밍": ["기계학습프로그래밍"],
+  "클라우드설계와 구현": ["클라우드 네이티브"],
+};
+
+function topologicalSortCurriculum(prereqMap) {
+  const inDegree = {};
+  const adj = {};
+  Object.entries(prereqMap).forEach(([course, reqs]) => {
+    if (!(course in inDegree)) inDegree[course] = 0;
+    reqs.forEach(r => {
+      if (!(r in inDegree)) inDegree[r] = 0;
+      if (!adj[r]) adj[r] = [];
+      adj[r].push(course);
+      inDegree[course] += 1;
+    });
+  });
+
+  const queue = Object.keys(inDegree).filter(k => inDegree[k] === 0).sort();
+  const order = [];
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    order.push(curr);
+    (adj[curr] || []).sort().forEach(nxt => {
+      inDegree[nxt] -= 1;
+      if (inDegree[nxt] === 0) {
+        queue.push(nxt);
+        queue.sort();
+      }
+    });
+  }
+  return order;
+}
+
+const TOPO_ORDER = topologicalSortCurriculum(CURRICULUM_PREREQS);
+
 // ==============================================================================
 // 2. 가천대 실제 개설강좌 데이터셋 (gachon_cs23_cleaned_courses.csv 기반) & 비트마스크
 // ==============================================================================
